@@ -1,4 +1,4 @@
-# symetric
+# Triggered CI run on'$(date +%s)'# symetric
 
 > Distribution personnelle basée sur **Arch Linux**, conçue pour le **MacBookPro12,1**
 > (MacBook Pro 13" début 2015, Intel Core i5-5257U Broadwell, 2 cœurs physiques / 4 threads, 8 Go RAM),

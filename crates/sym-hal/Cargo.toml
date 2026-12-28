@@ -1,0 +1,17 @@
+[package]
+name = "sym-hal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# Expose les générateurs de faux /sys et /proc pour les tests des crates amont.
+test-fixtures = []
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

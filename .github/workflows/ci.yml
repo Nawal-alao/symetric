@@ -1,0 +1,201 @@
+name: CI
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arch-ci:
+    name: Arch Linux — fmt, clippy, tests, build release & smoke-tests
+    runs-on: ubuntu-latest
+
+    # Le build tourne dans un vrai conteneur Arch Linux (même famille de distribution
+    # que la cible Omarchy/Arch : glibc et toolchain pacman natifs).
+    # Le node requis par les actions JS est fourni par le runner GitHub (monté dans le conteneur).
+    container:
+      image: archlinux:latest
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # Étape placée AVANT actions/checkout : le conteneur Arch doit disposer de pacman
+      # à jour (clés), de git et de rust/rustfmt/clippy pour récupérer puis compiler le code.
+      - name: Préparer Arch Linux (pacman, rust, clippy, rustfmt, git)
+        run: |
+          set -euo pipefail
+          pacman -Sy --noconfirm --disable-download-timeout archlinux-keyring
+          pacman -Syu --noconfirm --disable-download-timeout
+          pacman -S --noconfirm --needed --disable-download-timeout \
+            rust git base-devel pkgconf zstd ca-certificates curl
+
+          # Dossier CARGO_HOME propre au conteneur (chemin interne $GITHUB_WORKSPACE),
+          # exporté dans $GITHUB_ENV pour les steps suivants et lu par Swatinem/rust-cache.
+          echo "CARGO_HOME=${GITHUB_WORKSPACE}/.cargo-home" >> "${GITHUB_ENV}"
+
+          # Le workspace est monté dans le conteneur : autoriser son owner pour git.
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+          rustc --version
+          cargo --version
+          cargo fmt --version
+          cargo clippy --version
+          grep -q '^ID=arch' /etc/os-release
+
+      - name: Checkout du dépôt
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache Cargo (Swatinem/rust-cache)
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: "false"
+
+      - name: Vérification du formatage (cargo fmt --check)
+        run: |
+          set -euo pipefail
+          echo "CARGO_HOME effectif = ${CARGO_HOME}"
+          cargo fmt --all -- --check
+
+      - name: Analyse statique (cargo clippy -D warnings)
+        run: |
+          set -euo pipefail
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests unitaires et d'intégration hermétiques (cargo test)
+        run: |
+          set -euo pipefail
+          # Aucune dépendance aux capteurs du runner : tests sur tempdir / fausses /sys.
+          cargo test --workspace --locked
+
+      - name: Déterminer RUSTFLAGS cible (MacBookPro12,1 -> broadwell, jamais native)
+        run: |
+          set -euo pipefail
+          ./scripts/ci-target-cpu.sh --self-test
+          FLAGS="$(./scripts/ci-target-cpu.sh MacBookPro12,1)"
+          case "${FLAGS}" in
+            *native*)
+              echo "ERREUR : target-cpu=native détecté dans '${FLAGS}' (interdit)" >&2
+              exit 1
+              ;;
+          esac
+          case "${FLAGS}" in
+            "-C target-cpu=broadwell") ;;
+            *)
+              echo "ERREUR : flags inattendus '${FLAGS}'" >&2
+              exit 1
+              ;;
+          esac
+          echo "RUSTFLAGS=${FLAGS}" >> "${GITHUB_ENV}"
+          echo "RUSTFLAGS choisi pour le build release : ${FLAGS}"
+
+      - name: Build release (--release --locked)
+        run: |
+          set -euo pipefail
+          echo "RUSTFLAGS = ${RUSTFLAGS}"
+          cargo build --release --locked
+          test -x target/release/sym
+          test -x target/release/symd
+          file target/release/sym target/release/symd || true
+
+      - name: Smoke-tests des binaires release sur faux /sys commité
+        run: |
+          set -euo pipefail
+          FIX="tests/fixtures/macbookpro12_1"
+          SYS="${FIX}/sys"
+          PROC="${FIX}/proc"
+          COMMON=(--sys-root "${SYS}" --proc-root "${PROC}")
+
+          # 1) sym hw texte FR : lit le DMI de la FAUSSE /sys (MacBookPro12,1),
+          #    jamais celui du runner GitHub (Google / Dell / etc.).
+          ./target/release/sym hw "${COMMON[@]}" > /tmp/sym_hw.txt
+          cat /tmp/sym_hw.txt
+          grep -Fq 'MacBookPro12,1' /tmp/sym_hw.txt
+          grep -Fq '2 cœurs physiques / 4 threads' /tmp/sym_hw.txt
+          grep -Fq '65.0 °C' /tmp/sym_hw.txt
+          grep -Fq 'santé 57.0 %' /tmp/sym_hw.txt
+          grep -Fq 'Ignorées (périphériques) : hidpp_battery_0' /tmp/sym_hw.txt
+
+          # 2) sym hw --json : JSON compact (une ligne), assertions via grep (pas de python3 dans Arch minimal).
+          ./target/release/sym hw --json "${COMMON[@]}" > /tmp/sym_hw.json
+          [ "$(wc -l < /tmp/sym_hw.json)" -eq 1 ]
+          grep -Fq '"product_name":"MacBookPro12,1"' /tmp/sym_hw.json
+          grep -Fq '"logical_cpus":4,"physical_cores":2' /tmp/sym_hw.json
+          grep -Fq '"package_c":65.0' /tmp/sym_hw.json
+          grep -Fq '"name":"BAT0"' /tmp/sym_hw.json
+          grep -Fq '"excluded_device_batteries":["hidpp_battery_0"]' /tmp/sym_hw.json
+          grep -Fq '"governor":"schedutil"' /tmp/sym_hw.json
+
+          # 3) symd --dry-run texte et JSON (un seul cycle).
+          ./target/release/symd --dry-run --once "${COMMON[@]}" > /tmp/symd.txt
+          grep -Fq 'DRY-RUN' /tmp/symd.txt
+          grep -Fq 'Ventilation proposée' /tmp/symd.txt
+
+          ./target/release/symd --dry-run --once --json "${COMMON[@]}" > /tmp/symd.json
+          [ "$(wc -l < /tmp/symd.json)" -eq 1 ]
+          grep -Fq '"mode":"dry-run"' /tmp/symd.json
+          grep -Fq '"dry_run":true' /tmp/symd.json
+          grep -Fq '"power_source":"ac"' /tmp/symd.json
+          grep -Fq '"governor":"schedutil"' /tmp/symd.json
+          grep -Fq '"fan_duty_pct":45.38' /tmp/symd.json
+
+          # 4) Boucle limitée : exactement 3 lignes JSON Lines produites.
+          ./target/release/symd --dry-run --max-ticks 3 --interval-ms 50 --json --profile quiet \
+            "${COMMON[@]}" > /tmp/symd_loop.jsonl
+          [ "$(wc -l < /tmp/symd_loop.jsonl)" -eq 3 ]
+          grep -Fq '"profile":"quiet"' /tmp/symd_loop.jsonl
+
+          # 5) Tests négatifs : refus de sécurité et codes retour exacts.
+          expect_exit() {
+            local expected="$1"
+            shift
+            local rc=0
+            "$@" >/dev/null 2>&1 || rc=$?
+            if [ "${rc}" -ne "${expected}" ]; then
+              echo "ERREUR : '$*' aurait dû retourner ${expected}, obtenu ${rc}" >&2
+              exit 1
+            fi
+            echo "OK (code ${expected}) : $*"
+          }
+
+          expect_exit 3 ./target/release/symd --apply "${COMMON[@]}"
+          expect_exit 2 ./target/release/symd --dry-run --apply "${COMMON[@]}"
+          expect_exit 2 ./target/release/symd --profile inexistant --once "${COMMON[@]}"
+
+          printf 'dry_run = false\n' > /tmp/symd-dangerous.toml
+          expect_exit 3 ./target/release/symd --dry-run --once --config /tmp/symd-dangerous.toml "${COMMON[@]}"
+          expect_exit 3 ./target/release/symd --config /tmp/symd-dangerous.toml "${COMMON[@]}"
+
+          expect_exit 2 ./target/release/sym hw --bogus "${COMMON[@]}"
+          echo "Tous les smoke-tests release (positifs et négatifs) sont passés."
+
+      - name: Préparation de l'artefact dist/ + SHA256SUMS
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          cp target/release/sym target/release/symd dist/
+          strip dist/sym dist/symd
+          cp config/symd.toml README.md dist/
+          chmod 0755 dist/sym dist/symd
+          chmod 0644 dist/symd.toml dist/README.md
+          (cd dist && sha256sum sym symd > SHA256SUMS && sha256sum -c SHA256SUMS)
+          ls -la dist
+
+      - name: Publication des binaires release en artefact GitHub Actions
+        uses: actions/upload-artifact@v7
+        with:
+          name: symetric-linux-x86_64-broadwell
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

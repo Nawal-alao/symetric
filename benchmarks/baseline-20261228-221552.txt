@@ -1,0 +1,37 @@
+=== symetric — Référence performance / thermique ===
+Label              : baseline
+Machine            : MacBookPro12,1 (kernel 7.3.11-1-omarchy)
+CPU                : Intel(R) Core(TM) i5-5257U CPU @ 2.70GHz
+Alimentation       : battery | gouverneur: schedutil (driver intel_cpufreq)
+no_turbo / max_perf: 0 / 100
+
+--- RAM au repos (avant charge) ---
+RAM utilisée       : 4257.7 MiB / 7827.9 MiB (dispo: 3570.2 MiB, cache: 4521.1 MiB)
+Swap / zram        : swap 7827.0 MiB total | zram orig 620.8 MiB / compressé 298.5 MiB
+Pression mémoire   : PSI some avg10 = 0.00
+Top 8 RSS :
+     570.1 MiB  chrome
+     381.4 MiB  quickshell
+     364.4 MiB  chrome
+     352.9 MiB  chrome
+     304.7 MiB  opencode
+     277.4 MiB  opencode
+     197.8 MiB  chrome
+     169.7 MiB  Hyprland
+
+--- Temps de boot ---
+firmware 7.405 s + loader 2.690 s + kernel 44.965 s + userspace 10.203 s = total 65.265 s
+
+--- Batterie ---
+Charge 82% (Discharging), santé 57.0%, cycles 1767
+
+--- Thermique & fréquence ---
+Pré-charge (repos) : package 65.0 °C, PCH 66.5 °C, ventilateur 6198 tr/min
+Statut charge      : completed (cible 60 s, 4 workers, backend openssl_sha256_16k)
+Pendant la charge  : package min/moy/max/fin = 65.0 / 84.9 / 87.0 / 87.0 °C
+Fréq. demandée MHz : min 3100, moy 3100, max 3100 (scaling_cur_freq)
+Fréq. EFFECTIVE MHz: min 3100, moy 3100, max 3100 (cpuinfo_avg_freq APERF/MPERF — throttling réel)
+PCH moy / ventil   : PCH 72.0 °C, ventilateur moyen 6199 tr/min
+Débit SHA-256      : 767146 kB/s total (tous workers) — métrique de travail réel
+
+CSV échantillons : /home/nawalalao/Projects/symetric/benchmarks/baseline-20261228-221552.csv

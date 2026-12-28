@@ -110,12 +110,16 @@ impl FanCurveConfig {
         {
             errs.push("max_step_down_pct doit être > 0".to_owned());
         }
-        if self.critical_exit_temp_c.partial_cmp(&self.critical_temp_c) != Some(core::cmp::Ordering::Less) {
+        if self.critical_exit_temp_c.partial_cmp(&self.critical_temp_c)
+            != Some(core::cmp::Ordering::Less)
+        {
             errs.push(
                 "critical_exit_temp_c doit être strictement inférieur à critical_temp_c".to_owned(),
             );
         }
-        if self.pch_high_temp_c.partial_cmp(&self.pch_critical_temp_c) != Some(core::cmp::Ordering::Less) {
+        if self.pch_high_temp_c.partial_cmp(&self.pch_critical_temp_c)
+            != Some(core::cmp::Ordering::Less)
+        {
             errs.push("pch_high_temp_c doit être inférieur à pch_critical_temp_c".to_owned());
         }
         if !(0.0..=100.0).contains(&self.fail_safe_duty_pct) {

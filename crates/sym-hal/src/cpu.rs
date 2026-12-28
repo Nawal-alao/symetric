@@ -69,7 +69,7 @@ pub fn read_topology(sys_root: &Path) -> CpuTopology {
     } else {
         physical_set.len() as u32
     };
-    let threads_per_core = if physical > 0 { logical / physical } else { 0 };
+    let threads_per_core = logical.checked_div(physical).unwrap_or(0);
     CpuTopology {
         logical_cpus: logical,
         physical_cores: physical,

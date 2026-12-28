@@ -219,6 +219,7 @@ mod tests {
         assert_eq!(snap.lighting.keyboard_brightness_pct, Some(19.6));
 
         // Mémoire et zram.
+        #[allow(clippy::negated_partial_ord)]
         let mem = snap.memory.expect("meminfo");
         assert!(mem.used_mib > 0.0 && mem.used_mib < mem.total_mib);
         assert!(mem.zram_orig_mib.is_some());

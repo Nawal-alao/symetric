@@ -90,20 +90,16 @@ impl FanCurveConfig {
                     .to_owned(),
             );
         }
-        #[allow(clippy::negated_partial_ord)]
-        if !self.hysteresis_up_pct.is_finite() || self.hysteresis_up_pct < 0.0 {
+        if self.hysteresis_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.hysteresis_up_pct.is_finite() {
             errs.push("hysteresis_up_pct doit être >= 0".to_owned());
         }
-        #[allow(clippy::negated_partial_ord)]
-        if !self.hysteresis_down_pct.is_finite() || self.hysteresis_down_pct < 0.0 {
+        if self.hysteresis_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.hysteresis_down_pct.is_finite() {
             errs.push("hysteresis_down_pct doit être >= 0".to_owned());
         }
-        #[allow(clippy::negated_partial_ord)]
-        if !self.max_step_up_pct.is_finite() || self.max_step_up_pct <= 0.0 {
+        if self.max_step_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.max_step_up_pct.is_finite() {
             errs.push("max_step_up_pct doit être > 0".to_owned());
         }
-        #[allow(clippy::negated_partial_ord)]
-        if !self.max_step_down_pct.is_finite() || self.max_step_down_pct <= 0.0 {
+        if self.max_step_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.max_step_down_pct.is_finite() {
             errs.push("max_step_down_pct doit être > 0".to_owned());
         }
         if !(self.critical_exit_temp_c < self.critical_temp_c) {

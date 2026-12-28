@@ -18,6 +18,7 @@
 - CLI unifiée : **`sym`**.
 - Daemon système : **`symd`**.
 - Composants prévus : `sym-sessiond`, `sym-shell`, `sym-lock`, `sym-greeter`.
+- Police officielle de l'interface : **JetBrains Mono Nerd Font** (famille fontconfig `JetBrainsMono Nerd Font`, alias `JetBrainsMono NF` — texte et icônes Nerd Font dans une seule police ; paquet Arch officiel `extra/ttf-jetbrains-mono-nerd`).
 - D-Bus : `org.symetric.*` · Configurations : `/etc/symetric/` et `~/.config/symetric/`.
 
 ## Principes non négociables

@@ -15,6 +15,12 @@ restant concerne le mode apply autorisé, la session, le shell Wayland natif, le
 
 ## Règles permanentes (non négociables)
 - [x] Nom exact : `symetric` (`s-y-m-e-t-r-i-c`, un seul `m`) ; CLI `sym` ; daemon `symd`.
+- [x] **Police officielle de l'interface** (choix utilisateur « On prends comme font : JetBrains Mono Nerd Font ») : **JetBrains Mono Nerd Font**.
+  - Nom de famille à demander au moteur de texte (`cosmic-text` / fontconfig) : `JetBrainsMono Nerd Font` (alias court `JetBrainsMono NF`, famille de repli `monospace`).
+  - Icônes Nerd Font incluses dans la font (pas besoin d'une police d'icônes séparée dans `sym-shell` / `sym-lock` / `sym-greeter`).
+  - Vérifié sur la machine : famille présente dans fontconfig (`JetBrainsMono Nerd Font`).
+  - Paquets : officiel Arch `extra/ttf-jetbrains-mono-nerd` (**231,92 MiB** installé, toutes variantes NL/Propo/grâces) ; variante allégée `ttf-jetbrains-mono-nerd-basic` (repo `omarchy`, **9,82 MiB**, déjà installée chez l'utilisateur, 4 styles Regular/Bold/Italic/BoldItalic).
+  - [ ] Pour `symetric` hors Omarchy (Lot 7) : dépendre de `ttf-jetbrains-mono-nerd` par défaut, ou fournir un sous-paquet `symetric-font` n'embarquant que les 4 styles essentiels sous licence OFL (~9,8 MiB au lieu de 231,9 MiB, soit **~95,8 % de disque en moins** pour le même rendu texte+icônes).
 - [x] Composites finaux : Hyprland **officiel** (paquet Arch `extra`), pas de fork de compositeur.
 - [x] Vision cible : zéro Waybar / Fuzzel / Mako / Quickshell / `wpctl` / `brightnessctl` / `nmcli` / `playerctl` / `grim` (remplacés par nos outils Rust).
 - [x] **Aucune modification système** sur la machine actuelle sans accord explicite ; aucune écriture dans `/sys` sur la vraie machine.
@@ -72,9 +78,10 @@ restant concerne le mode apply autorisé, la session, le shell Wayland natif, le
 - [x] `TODO.md` créé (ce fichier) pour suivre la progression.
 - [x] `README.md` et `docs/PLAN.md` écrits (plan complet, mesures honnêtes, architecture par lots).
 - [x] Décision visibilité GitHub reçue de l'utilisateur : **dépôt PUBLIC** (`considere public le depot`).
-- [ ] Commit local (`git init -b main` + commit local sans remote, aucun push).
-- [!] **Demander à l'utilisateur : dépôt GitHub public ou privé + accord de création/push.**
-- [!] Créer le dépôt avec `gh repo create` (compte connecté `Nawal-alao`, scopes `repo` déjà présents) et pousser `main` — **seulement après accord explicite**.
+- [x] Commit local initial (`621a1f1`, branche `main`, 127 fichiers, `target/` exclu).
+- [x] Décision visibilité GitHub : **public** (« considere public le depot »).
+- [x] Création du dépôt public `Nawal-alao/symetric` (`gh repo create`) + obtention du scope OAuth `workflow` via `gh auth refresh --scopes workflow` validé par l'utilisateur.
+- [x] Premier `git push -u origin main` réussi (`621a1f1`) -> run CI `52392529928` déclenché.
 - [ ] Surveiller le premier run GitHub Actions (`gh run watch` / `gh run list`), lire les logs si rouge, corriger puis repousser jusqu'au vert complet (`fmt`, `clippy -D warnings`, `test`, `build release broadwell`, smoke-tests, upload artefact).
 - [ ] Vérifier l'artefact publié (`gh run download` dans un dossier temporaire `/tmp/opencode/...` pour contrôler `sha256sum -c` et les binaires — sans les installer).
 
@@ -100,7 +107,7 @@ restant concerne le mode apply autorisé, la session, le shell Wayland natif, le
 
 ## Lot 6 — Session, Greeter, Shell natif, Verrouillage (phases GUI, non commencées)
 - [ ] `sym-sessiond` : cycle de vie de session utilisateur, D-Bus `org.symetric.Session`, intégration systemd user / logind, lancement Hyprland officiel avec config générée.
-- [ ] `sym-shell` : shell Wayland natif Rust (`wayland-client` + `wayland-protocols` SCTK, `tiny-skia` ou rendu logiciel/GL minimal, `cosmic-text` pour le texte/UTF-8, `calloop`) :
+- [ ] `sym-shell` : shell Wayland natif Rust (`wayland-client` + `wayland-protocols` SCTK, `tiny-skia` ou rendu logiciel/GL minimal, `cosmic-text` pour le texte/UTF-8 avec **JetBrains Mono Nerd Font** (`JetBrainsMono Nerd Font`) pour texte + icônes Nerd Font, `calloop`) :
   - barre/panneau supérieur (horloge, batterie via `sym-hal`/D-Bus `symd`, réseau via D-Bus NetworkManager/iwd direct — pas `nmcli`, volume via D-Bus PipeWire/Pulse — pas `wpctl`, luminosité via HAL — pas `brightnessctl`) ;
   - lanceur d'applications (fichiers `.desktop` + cache mémoire, lancement `exec` direct) ;
   - centre de notifications (serveur D-Bus `org.freedesktop.Notifications` maison) ;

@@ -90,16 +90,24 @@ impl FanCurveConfig {
                     .to_owned(),
             );
         }
-        if self.hysteresis_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.hysteresis_up_pct.is_finite() {
+        if self.hysteresis_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less)
+            || !self.hysteresis_up_pct.is_finite()
+        {
             errs.push("hysteresis_up_pct doit être >= 0".to_owned());
         }
-        if self.hysteresis_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.hysteresis_down_pct.is_finite() {
+        if self.hysteresis_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less)
+            || !self.hysteresis_down_pct.is_finite()
+        {
             errs.push("hysteresis_down_pct doit être >= 0".to_owned());
         }
-        if self.max_step_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.max_step_up_pct.is_finite() {
+        if self.max_step_up_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less)
+            || !self.max_step_up_pct.is_finite()
+        {
             errs.push("max_step_up_pct doit être > 0".to_owned());
         }
-        if self.max_step_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) || !self.max_step_down_pct.is_finite() {
+        if self.max_step_down_pct.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less)
+            || !self.max_step_down_pct.is_finite()
+        {
             errs.push("max_step_down_pct doit être > 0".to_owned());
         }
         if !(self.critical_exit_temp_c < self.critical_temp_c) {

@@ -172,8 +172,8 @@ pub fn evaluate_fan(cfg: &FanCurveConfig, prev: FanState, input: FanInputs) -> F
 
     let prev_duty = prev.duty_pct.clamp(cfg.min_duty_pct, cfg.max_duty_pct);
     let diff = target - prev_duty;
-    let duty = if diff > 0.0 {
-        if diff < cfg.hysteresis_up_pct {
+    let duty = if diff.partial_cmp(&0.0) == Some(core::cmp::Ordering::Greater) {
+        if diff.partial_cmp(&cfg.hysteresis_up_pct) == Some(core::cmp::Ordering::Less) {
             reasons.push(format!(
                 "Zone morte montée : écart {:.2} % < hysteresis_up_pct ({:.1} %), maintien de {:.1} %",
                 diff, cfg.hysteresis_up_pct, prev_duty
@@ -187,7 +187,7 @@ pub fn evaluate_fan(cfg: &FanCurveConfig, prev: FanState, input: FanInputs) -> F
             ));
             (prev_duty + step).min(target)
         }
-    } else if diff < 0.0 {
+    } else if diff.partial_cmp(&0.0) == Some(core::cmp::Ordering::Less) {
         let drop = -diff;
         if drop < cfg.hysteresis_down_pct {
             reasons.push(format!(

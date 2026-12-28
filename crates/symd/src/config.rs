@@ -90,15 +90,19 @@ impl FanCurveConfig {
                     .to_owned(),
             );
         }
+        #[allow(clippy::negated_partial_ord)]
         if !self.hysteresis_up_pct.is_finite() || self.hysteresis_up_pct < 0.0 {
             errs.push("hysteresis_up_pct doit être >= 0".to_owned());
         }
+        #[allow(clippy::negated_partial_ord)]
         if !self.hysteresis_down_pct.is_finite() || self.hysteresis_down_pct < 0.0 {
             errs.push("hysteresis_down_pct doit être >= 0".to_owned());
         }
+        #[allow(clippy::negated_partial_ord)]
         if !self.max_step_up_pct.is_finite() || self.max_step_up_pct <= 0.0 {
             errs.push("max_step_up_pct doit être > 0".to_owned());
         }
+        #[allow(clippy::negated_partial_ord)]
         if !self.max_step_down_pct.is_finite() || self.max_step_down_pct <= 0.0 {
             errs.push("max_step_down_pct doit être > 0".to_owned());
         }

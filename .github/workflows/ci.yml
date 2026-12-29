@@ -78,6 +78,16 @@ jobs:
           # Aucune dépendance aux capteurs du runner : tests sur tempdir / fausses /sys.
           cargo test --workspace --locked
 
+      - name: Vérification feature-gate `apply` (clippy + tests hermétiques sur faux /sys)
+        run: |
+          set -euo pipefail
+          # Le build release publié plus bas reste SANS feature apply (dry-run exclusif) :
+          # on vérifie ici uniquement que la variante compilée avec `apply` passe clippy/tests.
+          cargo clippy --workspace --all-targets --features symd/apply --locked -- -D warnings
+          cargo test --workspace --features symd/apply --locked
+          bash -n scripts/restore-fan-auto.sh scripts/symd-fan-watchdog.sh
+          sh -n scripts/restore-fan-auto.sh scripts/symd-fan-watchdog.sh
+
       - name: Déterminer RUSTFLAGS cible (MacBookPro12,1 -> broadwell, jamais native)
         run: |
           set -euo pipefail

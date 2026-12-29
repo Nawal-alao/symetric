@@ -31,7 +31,7 @@
    - en local sur le Mac : uniquement `cargo fmt`, `cargo check`, `cargo test -p <crate>` (pas de `cargo build --release`, `cargo run` ni `clippy`).
 4. **Sécurité système et tests hermétiques** :
    - `sym-hal` est **100 % lecture seule** (aucun appel `fs::write`/`OpenOptions` en production) ;
-   - `symd` est **dry-run exclusif** dans cette phase : il **refuse `dry_run = false`** même avec `--dry-run` (code retour `3`) et **refuse `--apply`** (code retour `3`, ou `2` si combiné à `--dry-run`) ;
+   - `symd` est **dry-run exclusif par défaut** (et dans l'artefact CI publié) : il **refuse `dry_run = false`** même avec `--dry-run` (code retour `3`) et **refuse `--apply`** (code retour `3`, ou `2` si combiné à `--dry-run`). Le mode `apply` est développé sous **feature Cargo `apply` (désactivée par défaut)** et même compilé, refuse d'écrire dans le vrai `/sys` sans `--confirm-real-sys` + `euid == 0` + interface `applesmc` auto présente (garde `Drop` + watchdogs `pwm1_enable=2`, voir `docs/APPLY.md`) ;
    - découverte des puces `hwmon` **par leur nom** (`coretemp`, `applesmc`, `pch_*`), jamais par numéro `hwmonN` ;
    - batteries de périphériques (`scope=Device`, souris Logitech `hidpp_battery_0`) exclues des batteries système ;
    - tests et smoke-tests CI passent **exclusivement** sur de fausses arborescences `/sys` et `/proc` (options `--sys-root` / `--proc-root`), jamais sur les capteurs du Mac ou du runner.

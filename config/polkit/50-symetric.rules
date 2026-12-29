@@ -1,0 +1,26 @@
+// /etc/polkit-1/rules.d/50-symetric.rules
+//
+// Permet aux utilisateurs du groupe `symetric` de piloter uniquement les unités systemd
+// de symetric via `systemctl` (canal D-Bus polkit `org.freedesktop.systemd1`).
+// Aucun lancement de `symd` en root interactif, aucune élévation shell générique.
+// `symd` reste un service système géré par systemd (binaire lié à --apply --confirm-real-sys).
+
+polkit.addRule(function(action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units") {
+        return;
+    }
+    if (!subject.isInGroup("symetric")) {
+        return;
+    }
+    var unit = action.lookup("unit");
+    if (unit !== "symd.service" &&
+        unit !== "symd-fan-watchdog.service" &&
+        unit !== "symd-fan-watchdog.timer") {
+        return;
+    }
+    var verb = action.lookup("verb");
+    if (verb === "start" || verb === "stop" || verb === "restart" ||
+        verb === "enable" || verb === "disable") {
+        return polkit.Result.YES;
+    }
+});

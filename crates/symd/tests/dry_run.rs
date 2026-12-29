@@ -65,8 +65,16 @@ fn refuses_apply_and_conflicting_dry_run() {
     opts.dry_run_flag = false;
     opts.apply_flag = true;
     let mut emitted = 0usize;
-    let err = run(opts.clone(), |_| {}, &mut |_| emitted += 1).expect_err("apply refusé");
-    assert_eq!(err.exit_code(), 3);
+    if cfg!(feature = "apply") {
+        // Avec la feature `apply` compilée, `--apply` sur un faux /sys hermétique fonctionne
+        // et restaure pwm1_enable=2 en sortie (testé en détail dans tests/apply.rs).
+        run(opts.clone(), |_| {}, &mut |_| emitted += 1).expect("apply sur faux /sys accepté");
+        assert!(emitted > 0);
+        emitted = 0;
+    } else {
+        let err = run(opts.clone(), |_| {}, &mut |_| emitted += 1).expect_err("apply refusé");
+        assert_eq!(err.exit_code(), 3);
+    }
 
     opts.dry_run_flag = true;
     opts.apply_flag = true;

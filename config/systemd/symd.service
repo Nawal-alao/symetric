@@ -1,0 +1,51 @@
+# /etc/systemd/system/symd.service
+#
+# Exécution du démon symd en mode apply (service système root contrôlé par systemd,
+# jamais lancé en root interactif — gestion via systemctl + règle polkit du groupe `symetric`).
+#
+# PRÉREQUIS ABSOLUS avant de l'activer :
+# 1. Compiler symd AVEC la feature `apply` (cargo build --release --features symd/apply).
+#    Sans cette feature, `--apply` échoue volontairement avec le code retour 3.
+# 2. Installer /usr/lib/symetric/restore-fan-auto.sh (exécutable 0755).
+# 3. Avoir validé un test court contrôlé sur le matériel (capteurs surveillés).
+
+[Unit]
+Description=symetric thermal & CPU governor daemon (apply mode, feature-gated)
+After=systemd-modules-load.service systemd-udev-settle.service
+ConditionPathExists=/sys/devices/system/cpu
+
+[Service]
+Type=simple
+# --confirm-real-sys est indispensable avec --apply sur le vrai /sys (en plus de euid==0).
+ExecStart=/usr/bin/symd --apply --confirm-real-sys
+# Toujours restaurer pwm1_enable=2 à l'arrêt, au crash et au timeout watchdog.
+ExecStopPost=/usr/lib/symetric/restore-fan-auto.sh
+
+Restart=on-failure
+RestartSec=5s
+# Watchdog interne systemd : symd envoie WATCHDOG=1 à chaque cycle (interval_ms = 3 s par défaut).
+# Si symd se fige ou est tué sans passer par ExecStop, systemd intervient et ExecStopPost s'exécute.
+WatchdogSec=15s
+
+# /run/symd créé automatiquement (root:root, 0700) pour le fichier heartbeat.
+RuntimeDirectory=symd
+RuntimeDirectoryMode=0700
+UMask=0077
+
+# Durcissement compatible avec les écritures dans /sys/devices/system/cpu et /sys/class/hwmon.
+# ATTENTION : NE PAS mettre ProtectKernelTunables=yes ni ProtectSystem=strict sans ReadWritePaths
+# explicite sur /sys : cela rendrait les gouverneurs / fan1_target non accessibles en écriture.
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

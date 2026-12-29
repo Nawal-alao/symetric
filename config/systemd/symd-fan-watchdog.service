@@ -1,0 +1,10 @@
+[Unit]
+Description=symetric fan SMC watchdog (restores pwm1_enable=2 if symd stalls or stops)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/symetric/symd-fan-watchdog.sh /sys /run/symd/heartbeat 15
+TimeoutStartSec=10s
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes

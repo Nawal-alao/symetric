@@ -1,13 +1,23 @@
-//! `symd` — Daemon système de **symetric** (phase non-GUI : **dry-run exclusif**).
+//! `symd` — Daemon système de **symetric** (phase non-GUI).
 //!
 //! Sécurité structurelle :
-//! - Ce crate **n'écrit jamais dans `/sys`** (il ne fait que lire via `sym-hal` et lire sa config TOML).
-//! - Toute configuration contenant `dry_run = false` est **refusée** (code retour 3).
-//! - `--apply` est refusé, et `--apply` avec `--dry-run` est une erreur d'usage (exclusivité).
+//! - Par défaut (sans feature Cargo `apply`), ce crate **n'écrit jamais dans `/sys`**
+//!   et refuse `--apply` (code retour 3) ainsi que `dry_run = false` (code retour 3).
+//! - `--apply` avec `--dry-run` est toujours une erreur d'usage (code retour 2, exclusivité).
+//! - Même compilé avec `--features apply`, écrire dans le **vrai** `/sys` exige `--apply`
+//!   + `--confirm-real-sys` + `euid == 0` (root) + interface `applesmc` auto présente.
 //! - Les tests et le smoke-test CI passent par `--sys-root` / `--proc-root` (fausses arborescences).
 
+#[cfg(feature = "apply")]
+mod apply;
 mod config;
 mod controller;
+
+#[cfg(feature = "apply")]
+pub use apply::{
+    ApplyOutcome, ApplyReport, PolicyGovernorOutcome, fan_duty_to_rpm, format_apply_human,
+    is_real_sysfs,
+};
 
 pub use config::{
     BUILTIN_PROFILE_NAMES, ConfigError, DaemonConfig, FanCurveConfig, GovernorConfig,
@@ -35,6 +45,7 @@ pub struct RunOptions {
     pub json: bool,
     pub max_ticks: Option<u64>,
     pub interval_override_ms: Option<u64>,
+    pub confirm_real_sys: bool,
 }
 
 impl Default for RunOptions {
@@ -50,6 +61,7 @@ impl Default for RunOptions {
             json: false,
             max_ticks: None,
             interval_override_ms: None,
+            confirm_real_sys: false,
         }
     }
 }
@@ -66,6 +78,7 @@ pub enum DaemonError {
     Config(ConfigError),
     DryRunDisabled,
     ApplyRefused,
+    ApplyFailed(String),
     Serialize(String),
 }
 
@@ -74,7 +87,7 @@ impl DaemonError {
         match self {
             Self::Usage(_) | Self::Config(_) => 2,
             Self::DryRunDisabled | Self::ApplyRefused => 3,
-            Self::Serialize(_) => 1,
+            Self::ApplyFailed(_) | Self::Serialize(_) => 1,
         }
     }
 }
@@ -91,9 +104,10 @@ impl std::fmt::Display for DaemonError {
             ),
             Self::ApplyRefused => write!(
                 f,
-                "refus de sécurité : --apply n'est pas disponible dans cette phase. \
-                 Utilise --dry-run (symd n'écrit jamais dans /sys)."
+                "refus de sécurité : --apply refusé (feature 'apply' inactive, ou racine réelle \
+                 sans --confirm-real-sys + root, ou interface fan applesmc auto absente/déjà manuelle)."
             ),
+            Self::ApplyFailed(m) => write!(f, "échec du mode apply : {m}"),
             Self::Serialize(m) => write!(f, "sérialisation JSON impossible : {m}"),
         }
     }
@@ -108,7 +122,7 @@ impl From<ConfigError> for DaemonError {
 }
 
 pub fn help_text() -> String {
-    "symd — daemon système symetric (phase dry-run uniquement)\n\
+    "symd — daemon système symetric (dry-run par défaut, apply sous feature 'apply')\n\
      \n\
      Usage : symd [OPTIONS]\n\
      \n\
@@ -123,11 +137,15 @@ pub fn help_text() -> String {
      \x20 --proc-root PATH     Racine /proc alternative (tests, faux /proc)\n\
      \x20 --max-ticks N        Arrête après N cycles (utile pour les tests et démonstrations)\n\
      \x20 --interval-ms MS     Intervalle entre cycles en ms (>= 50)\n\
-     \x20 --apply              REFUSÉ dans cette phase (exclusif avec --dry-run)\n\
+     \x20 --apply              Mode écriture /sys (exige --features apply à la compilation ;\n\
+     \x20                      exclusif avec --dry-run)\n\
+     \x20 --confirm-real-sys   Confirmation explicite requise pour écrire dans le vrai /sys\n\
+     \x20                      (avec --apply, root obligatoire ; inutile pour --sys-root de test)\n\
      \x20 -h, --help           Affiche cette aide\n\
      \n\
-     Sécurité : dry_run = false dans le TOML est refusé (code retour 3), même avec --dry-run CLI.\n\
-     Codes retour : 0 = OK, 2 = erreur arguments/config, 3 = refus de sécurité (dry_run/apply).\n"
+     Sécurité : dry_run = false dans le TOML est refusé (code retour 3) hors --apply explicite.\n\
+     Codes retour : 0 = OK, 1 = erreur d'exécution apply/sérialisation, 2 = arguments/config,\n\
+     \x20              3 = refus de sécurité (dry_run=false hors apply, ou --apply refusé).\n"
         .to_owned()
 }
 
@@ -190,6 +208,14 @@ where
                     ));
                 }
                 opts.apply_flag = true;
+            }
+            "--confirm-real-sys" => {
+                if inline.is_some() {
+                    return Err(DaemonError::Usage(
+                        "--confirm-real-sys ne prend pas de valeur".to_owned(),
+                    ));
+                }
+                opts.confirm_real_sys = true;
             }
             "--once" => opts.once = true,
             "--json" => opts.json = true,
@@ -359,16 +385,10 @@ where
     if opts.apply_flag {
         return Err(DaemonError::ApplyRefused);
     }
-    #[cfg(feature = "apply")]
-    if opts.apply_flag {
-        // Feature `apply` compilée, mais l'écriture /sys réelle reste à implémenter (Lot 4) :
-        // on refuse toujours explicitement tant qu'aucun effet de bord n'est câblé.
-        return Err(DaemonError::ApplyRefused);
-    }
 
     let cfg = load_config(opts.config_path.as_deref())?;
-    // Refus absolu de toute configuration désactivant le dry-run.
-    if !cfg.dry_run {
+    // Refus absolu de toute configuration désactivant le dry-run hors --apply explicite (feature apply).
+    if !cfg.dry_run && !opts.apply_flag {
         return Err(DaemonError::DryRunDisabled);
     }
     cfg.validate_common()?;
@@ -382,6 +402,19 @@ where
     }
 
     let hal = Hal::from_roots(&opts.sys_root, &opts.proc_root);
+
+    #[cfg(feature = "apply")]
+    if opts.apply_flag {
+        return apply::run_apply(
+            &opts,
+            &profile_name,
+            &profile,
+            &hal,
+            interval_ms,
+            &mut sleep_fn,
+            emit,
+        );
+    }
 
     // État initial : amorcé sur la valeur de courbe de la première mesure (comportement
     // stationnaire immédiat en --once, puis piloté par l'hystérésis aux cycles suivants).

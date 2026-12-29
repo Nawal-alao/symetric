@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic fan SMC safety check (every 10s)
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=symd-fan-watchdog.service
+
+[Install]
+WantedBy=timers.target

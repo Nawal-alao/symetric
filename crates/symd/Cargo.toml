@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+apply = []  # mode apply (écritures /sys) — désactivé par défaut, refuse encore tant que l'écriture n'est pas implémentée
+
 [dependencies]
 sym-hal = { path = "../sym-hal" }
 serde.workspace = true

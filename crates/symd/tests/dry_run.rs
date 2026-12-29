@@ -432,8 +432,8 @@ fn critical_mode_never_releases_if_sensor_lost_and_repo_toml_valid() {
         move |_| {
             let sys = &sys_for_sleep;
             // Pendant le sommeil, on monte à 97 °C.
-            fixtures::set_package_temp_c(&sys, 97.0);
-            fixtures::set_core_temps_c(&sys, 97.0, 97.0);
+            fixtures::set_package_temp_c(sys, 97.0);
+            fixtures::set_core_temps_c(sys, 97.0, 97.0);
         },
         &mut |s| lines.push(s.to_owned()),
     )

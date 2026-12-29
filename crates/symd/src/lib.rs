@@ -355,7 +355,14 @@ where
             "--dry-run et --apply sont mutuellement exclusifs".to_owned(),
         ));
     }
+    #[cfg(not(feature = "apply"))]
     if opts.apply_flag {
+        return Err(DaemonError::ApplyRefused);
+    }
+    #[cfg(feature = "apply")]
+    if opts.apply_flag {
+        // Feature `apply` compilée, mais l'écriture /sys réelle reste à implémenter (Lot 4) :
+        // on refuse toujours explicitement tant qu'aucun effet de bord n'est câblé.
         return Err(DaemonError::ApplyRefused);
     }
 

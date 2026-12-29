@@ -85,8 +85,9 @@ restant concerne le mode apply autorisé, la session, le shell Wayland natif, le
 - [ ] Surveiller le premier run GitHub Actions (`gh run watch` / `gh run list`), lire les logs si rouge, corriger puis repousser jusqu'au vert complet (`fmt`, `clippy -D warnings`, `test`, `build release broadwell`, smoke-tests, upload artefact).
 - [ ] Vérifier l'artefact publié (`gh run download` dans un dossier temporaire `/tmp/opencode/...` pour contrôler `sha256sum -c` et les binaires — sans les installer).
 
-## Lot 4 — `symd` mode `apply` sécurisé (phase ultérieure, avec accord et root)
-- [ ] Ajouter une couche `apply` séparée et feature-gated (ex. feature Cargo `apply`, ou binaire/service dédié) afin que la logique de décision pure reste testable à 100 % hors root.
+## Lot 4 — `symd` mode `apply` sécurisé (démarré — feature gated)
+- [x] **Structure feature-gate** : feature Cargo `apply` ajoutée à `crates/symd/Cargo.toml` ; le mode `apply` est désactivé par défaut. Le `run()` function refuse `--apply` quand la feature est inactive (code 3), et la refuse aussi quand elle est active mais sans écriture `/sys` implémentée pour l'instant.
+- [ ] Ajouter la logique complète `apply` : gouverneurs par policy, `intel_pstate/no_turbo`, ventilateur `fan1_target` + `pwm1_enable`, watchdog `pwm1_enable=2` à l'arrêt, unité `systemd` `symd.service` avec polkit, étude SMC matériel.
 - [ ] Gouverneurs : écrire `scaling_governor` par policy (en itérant toutes les policies `cpu*/cpufreq`, pas seulement `cpu0` — vérifier `affected_cpus` sur `intel_cpufreq` Broadwell) après validation ; rester honnête si le driver ignore le changement (relire la valeur après écriture !).
 - [ ] Turbo : écrire `intel_pstate/no_turbo` (`0`/`1`) seulement si le fichier existe ; logguer l'état relu. Pas de `energy_performance_preference` sur `intel_cpufreq` actuel (fichier absent -> ne jamais le supposer présent).
 - [ ] Ventilateur : sur kernel actuel `applesmc` n'expose **pas `pwm1`** ; interface candidate = `fan1_target` (RPM cible, `0644`) + `pwm1_enable` (`1` = manuel, `2` = auto SMC).
